@@ -1,0 +1,16 @@
+{
+  "id": "webocu.dvd",
+  "version": "@VERSION@",
+  "vendor": "etix",
+  "type": "native",
+  "main": "webocu-dvd",
+  "title": "WebOCU DVD",
+  "appDescription": "USB CD/DVD drive",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#303030",
+  "defaultWindowType": "overlay",
+  "transparent": true,
+  "noSplashOnLaunch": true,
+  "spinnerOnLaunch": false
+}

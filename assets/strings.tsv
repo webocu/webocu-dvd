@@ -1,0 +1,127 @@
+key	en	ru	de	es	fr	pl	sr	uk
+app.title	DVD Drive	DVD-привод	DVD-Laufwerk	Unidad de DVD	Lecteur DVD	Napęd DVD	DVD уређај	DVD-привід
+state.on	On	Вкл.	Ein	Activado	Activé	Włączone	Укључено	Увімк.
+state.off	Off	Выкл.	Aus	Desactivado	Désactivé	Wyłączone	Искључено	Вимк.
+btn.settings	Settings	Настройки	Einstellungen	Ajustes	Paramètres	Ustawienia	Подешавања	Налаштування
+btn.eject	Eject the disc	Извлечь диск	Disc auswerfen	Expulsar el disco	Éjecter le disque	Wysuń płytę	Избаци диск	Вийняти диск
+btn.close	Close the tray	Закрыть лоток	Schublade schließen	Cerrar la bandeja	Fermer le tiroir	Zamknij tackę	Затвори фиоку	Закрити лоток
+btn.quit	Close the app	Закрыть приложение	App schließen	Cerrar la aplicación	Fermer l'application	Zamknij aplikację	Затвори апликацију	Закрити застосунок
+tile.watch	Auto-mount	Автомонтирование	Auto-Einbinden	Montaje automático	Montage auto	Automontowanie	Аутомонтирање	Автомонтування
+tile.boot	Start with TV	Запуск вместе с ТВ	Mit dem TV starten	Iniciar con la TV	Démarrer avec la TV	Start z telewizorem	Покрени са ТВ-ом	Запуск разом із ТБ
+tile.notify	Disc notification	Уведомление о диске	Disc-Hinweis	Aviso de disco	Notification du disque	Powiadomienie o płycie	Обавештење о диску	Сповіщення про диск
+tile.drive	Drive	Привод	Laufwerk	Unidad	Lecteur	Napęd	Уређај	Привід
+drive.none	Not connected	Не подключён	Nicht verbunden	No conectada	Non connecté	Nie podłączony	Није повезан	Не під'єднано
+drive.unknown	USB drive	USB-привод	USB-Laufwerk	Unidad USB	Lecteur USB	Napęd USB	USB уређај	USB-привід
+disc.checking	Checking the drive…	Проверка привода…	Laufwerk wird geprüft…	Comprobando la unidad…	Vérification du lecteur…	Sprawdzanie napędu…	Провера уређаја…	Перевірка приводу…
+disc.nodrive	No drive	Привод не подключён	Kein Laufwerk	Sin unidad	Aucun lecteur	Brak napędu	Нема уређаја	Привід не під'єднано
+disc.nodrive.sub	Connect a USB CD/DVD drive	Подключите USB CD/DVD-привод	Schließen Sie ein USB-CD/DVD-Laufwerk an	Conecte una unidad de CD/DVD USB	Branchez un lecteur CD/DVD USB	Podłącz napęd CD/DVD na USB	Повежите USB CD/DVD уређај	Під'єднайте USB CD/DVD-привід
+disc.none	No disc	Нет диска	Keine Disc	Sin disco	Aucun disque	Brak płyty	Нема диска	Немає диска
+disc.none.sub	Put a disc in the drive	Вставьте диск в привод	Legen Sie eine Disc ein	Introduzca un disco en la unidad	Insérez un disque dans le lecteur	Włóż płytę do napędu	Убаците диск у уређај	Вставте диск у привід
+disc.open	Tray open	Лоток открыт	Schublade offen	Bandeja abierta	Tiroir ouvert	Tacka otwarta	Фиока отворена	Лоток відкрито
+disc.busy	Reading the disc…	Чтение диска…	Disc wird gelesen…	Leyendo el disco…	Lecture du disque…	Odczyt płyty…	Читање диска…	Читання диска…
+disc.data	Unknown disc	Неизвестный диск	Unbekannte Disc	Disco desconocido	Disque inconnu	Nieznana płyta	Непознат диск	Невідомий диск
+disc.data.sub	Not UDF, ISO 9660 or audio: it cannot be read	Не UDF, не ISO 9660 и не аудио: не читается	Weder UDF, ISO 9660 noch Audio: nicht lesbar	No es UDF, ISO 9660 ni audio: no se puede leer	Ni UDF, ni ISO 9660, ni audio : illisible	Ani UDF, ani ISO 9660, ani audio: nie do odczytu	Није UDF, ISO 9660 ни аудио: не може да се чита	Не UDF, не ISO 9660 і не аудіо: не читається
+disc.audio	Audio CD	Аудио-CD	Audio-CD	CD de audio	CD audio	Płyta audio CD	Аудио CD	Аудіо-CD
+disc.video	DVD-Video	DVD-Video	DVD-Video	DVD-Video	DVD-Vidéo	DVD-Video	DVD-Video	DVD-Video
+disc.untitled	Untitled disc	Диск без названия	Disc ohne Namen	Disco sin nombre	Disque sans nom	Płyta bez nazwy	Диск без назива	Диск без назви
+disc.tracks	{n} tracks	Дорожек: {n}	{n} Tracks	{n} pistas	{n} pistes	Ścieżek: {n}	Нумера: {n}	Доріжок: {n}
+disc.titles	{n} titles	Титров: {n}	{n} Titel	{n} títulos	{n} titres	Tytułów: {n}	Наслова: {n}	Титрів: {n}
+disc.mounted	Files in {path}	Файлы в {path}	Dateien in {path}	Archivos en {path}	Fichiers dans {path}	Pliki w {path}	Датотеке у {path}	Файли в {path}
+disc.notMounted	Not mounted: auto-mount is off	Не смонтирован: автомонтирование выключено	Nicht eingebunden: Auto-Einbinden ist aus	Sin montar: el montaje automático está desactivado	Non monté : le montage auto est désactivé	Nie zamontowano: automontowanie wyłączone	Није монтиран: аутомонтирање је искључено	Не змонтовано: автомонтування вимкнено
+disc.mounting	Mounting…	Монтирование…	Wird eingebunden…	Montando…	Montage…	Montowanie…	Монтирање…	Монтування…
+disc.failed	Could not mount: {error}	Не удалось смонтировать: {error}	Einbinden fehlgeschlagen: {error}	No se pudo montar: {error}	Échec du montage : {error}	Nie udało się zamontować: {error}	Монтирање није успело: {error}	Не вдалося змонтувати: {error}
+disc.ejecting	Ejecting…	Извлечение…	Wird ausgeworfen…	Expulsando…	Éjection…	Wysuwanie…	Избацивање…	Виймання…
+notify.data	Disc: {label}	Диск: {label}	Disc: {label}	Disco: {label}	Disque : {label}	Płyta: {label}	Диск: {label}	Диск: {label}
+notify.video	DVD-Video: {label}	DVD-Video: {label}	DVD-Video: {label}	DVD-Video: {label}	DVD-Vidéo : {label}	DVD-Video: {label}	DVD-Video: {label}	DVD-Video: {label}
+notify.audio	Audio CD: {n} tracks	Аудио-CD: дорожек {n}	Audio-CD: {n} Tracks	CD de audio: {n} pistas	CD audio : {n} pistes	Płyta audio: ścieżek {n}	Аудио CD: нумера {n}	Аудіо-CD: доріжок {n}
+notify.unnamed	no name	без названия	ohne Namen	sin nombre	sans nom	bez nazwy	без назива	без назви
+toast.needRoot	Root privileges required	Требуются права root	Root-Rechte erforderlich	Se requieren privilegios de root	Privilèges root requis	Wymagane uprawnienia root	Потребне су root привилегије	Потрібні права root
+toast.failed	Request failed	Запрос не выполнен	Anfrage fehlgeschlagen	La petición falló	Requête échouée	Żądanie się nie udało	Захтев није успео	Запит не вдався
+toast.busy	The disc is in use: close what reads it	Диск занят: закройте то, что его читает	Die Disc wird benutzt: schließen Sie, was sie liest	El disco está en uso: cierre lo que lo lee	Le disque est utilisé : fermez ce qui le lit	Płyta jest w użyciu: zamknij to, co ją czyta	Диск је у употреби: затворите оно што га чита	Диск зайнятий: закрийте те, що його читає
+toast.bootOn	Starts with the TV	Запускается вместе с ТВ	Startet mit dem TV	Se inicia con la TV	Démarre avec la TV	Uruchamia się z telewizorem	Покреће се са ТВ-ом	Запускається разом із ТБ
+toast.bootOff	Start with TV off	Запуск вместе с ТВ выключен	Start mit dem TV aus	Inicio con la TV desactivado	Démarrage avec la TV désactivé	Start z telewizorem wyłączony	Покретање са ТВ-ом искључено	Запуск разом із ТБ вимкнено
+toast.reset	Settings reset	Настройки сброшены	Einstellungen zurückgesetzt	Ajustes restablecidos	Réglages réinitialisés	Ustawienia wyzerowane	Подешавања враћена	Налаштування скинуто
+section.common	General	Общие	Allgemein	General	Général	Ogólne	Опште	Загальні
+section.common.short	General	Общие	Allgemein	General	Général	Ogólne	Опште	Загальні
+section.look	Appearance	Внешний вид	Darstellung	Apariencia	Apparence	Wygląd	Изглед	Вигляд
+section.look.short	Appearance	Вид	Darstellung	Apariencia	Apparence	Wygląd	Изглед	Вигляд
+section.about	About	О программе	Über	Acerca de	À propos	O programie	О програму	Про програму
+section.about.short	About	О программе	Über	Acerca de	À propos	O programie	О програму	Про програму
+section.about.sub	Version and author	Версия и автор	Version und Autor	Versión y autor	Version et auteur	Wersja i autor	Верзија и аутор	Версія та автор
+section.common.sub	Language and reset	Язык и сброс	Sprache und Zurücksetzen	Idioma y restablecimiento	Langue et réinitialisation	Język i reset	Језик и ресетовање	Мова і скидання
+section.look.sub	Theme, transparency, the panel coming and going	Тема, прозрачность, появление и закрытие панели	Design, Transparenz, Erscheinen und Schließen des Panels	Tema, transparencia, aparición y cierre del panel	Thème, transparence, apparition et fermeture du panneau	Motyw, przezroczystość, pojawianie się i zamykanie panelu	Тема, провидност, појављивање и затварање панела	Тема, прозорість, поява і закриття панелі
+app.language	Language	Язык интерфейса	Sprache	Idioma	Langue	Język	Језик	Мова
+app.language.hint	Language of WebOCU DVD; by default the TV's language	Язык WebOCU DVD; по умолчанию язык телевизора	Sprache von WebOCU DVD; als Vorgabe die Sprache des Fernsehers	Idioma de WebOCU DVD; por defecto, el idioma del televisor	Langue de WebOCU DVD ; par défaut, celle du téléviseur	Język WebOCU DVD; domyślnie język telewizora	Језик WebOCU DVD; подразумевано језик телевизора	Мова WebOCU DVD; типово мова телевізора
+app.darkMode	Dark mode	Тёмный режим	Dunkler Modus	Modo oscuro	Mode sombre	Tryb ciemny	Тамни режим	Темний режим
+app.darkMode.hint	Off — the light palette, on both contrast levels	Выключен — светлая палитра, в обычном и контрастном виде	Aus — die helle Palette, auf beiden Kontraststufen	Apagado — la paleta clara, en ambos niveles de contraste	Désactivé — la palette claire, aux deux niveaux de contraste	Wyłączony — jasna paleta, na obu poziomach kontrastu	Искључено — светла палета, на оба нивоа контраста	Вимкнено — світла палітра, на обох рівнях контрасту
+app.contrast	Contrast theme	Контрастная тема	Kontrastthema	Tema de contraste	Thème contrasté	Motyw kontrastowy	Контрастна тема	Контрастна тема
+app.contrast.hint	Plain black or plain white, selector in the accent colour	Чистый чёрный или белый, выделение цветом	Reines Schwarz oder reines Weiß, Auswahl in der Akzentfarbe	Negro puro o blanco puro, la selección en el color de acento	Noir pur ou blanc pur, la sélection dans la couleur d'accent	Czysta czerń albo czysta biel, zaznaczenie w kolorze akcentu	Чисто црна или чисто бела, избор у боји акцента	Чистий чорний або чистий білий, вибір у кольорі акценту
+app.accent	Accent colour	Цвет	Akzentfarbe	Color de acento	Couleur d'accent	Kolor akcentu	Боја акцента	Колір акценту
+app.accent.hint	Colour of the highlights: active section, switches, sliders	Цвет выделения: активный раздел, переключатели, ползунки	Farbe der Hervorhebungen: Abschnitt, Schalter, Regler	Color de las marcas: sección activa, interruptores, deslizadores	Couleur des marques : section active, interrupteurs, curseurs	Kolor wyróżnień: aktywna sekcja, przełączniki, suwaki	Боја ознака: активни одељак, прекидачи, клизачи	Колір позначок: активний розділ, перемикачі, повзунки
+app.transparency	Transparency	Прозрачность	Transparenz	Transparencia	Transparence	Przezroczystość	Провидност	Прозорість
+app.transparency.hint	How much of the picture shows through the panels; none at the left end	Сколько изображения просвечивает сквозь панели; слева — ничего	Wie viel Bild durch die Panels scheint; links — nichts	Cuánta imagen se ve a través de los paneles; a la izquierda, nada	Quelle part de l'image se voit à travers les panneaux ; à gauche, aucune	Ile obrazu prześwituje przez panele; po lewej — nic	Колико слике се види кроз плоче; лево — ништа	Скільки зображення видно крізь панелі; ліворуч — нічого
+app.effect	Entrance effect	Эффект появления	Einblendeffekt	Efecto de entrada	Effet d'entrée	Efekt pojawiania się	Ефекат појављивања	Ефект появи
+app.effect.hint	How the panel comes onto the screen	Как панель появляется на экране	Wie das Panel auf den Bildschirm kommt	Cómo aparece el panel en la pantalla	Comment le panneau apparaît à l'écran	Jak panel pojawia się na ekranie	Како се плоча појављује на екрану	Як панель з'являється на екрані
+app.autoHide	Close after	Закрывать через	Schließen nach	Cerrar tras	Fermer après	Zamknij po	Затвори након	Закривати через
+app.autoHide.hint	How long the panel waits for a key before the app closes; Settings stay open until closed	Сколько панель ждёт нажатия, прежде чем приложение закроется; Настройки не закрываются сами	Wie lange das Panel auf eine Taste wartet, bevor die App schließt; die Einstellungen bleiben offen	Cuánto espera el panel una tecla antes de cerrar la aplicación; los Ajustes siguen abiertos	Combien de temps le panneau attend une touche avant de fermer l’application ; les Réglages restent ouverts	Jak długo panel czeka na klawisz, zanim aplikacja się zamknie; Ustawienia nie zamykają się same	Колико панел чека тастер пре него што се апликација затвори; Подешавања остају отворена	Скільки панель чекає на натискання, перш ніж застосунок закриється; Налаштування не закриваються самі
+app.effect.edge	Slide from the left	Выезд слева	Von links gleiten	Desde la izquierda	Depuis la gauche	Wysuwanie z lewej	Клизање слева	Виїзд зліва
+app.effect.opposite	Slide from the right	Выезд справа	Von rechts gleiten	Desde la derecha	Depuis la droite	Wysuwanie z prawej	Клизање здесна	Виїзд справа
+app.effect.top	Slide from the top	Выезд сверху	Von oben gleiten	Deslizar desde arriba	Glisser depuis le haut	Wysuwanie z góry	Клизање одозго	Виїзд зверху
+app.effect.bottom	Slide from the bottom	Выезд снизу	Von unten gleiten	Deslizar desde abajo	Glisser depuis le bas	Wysuwanie z dołu	Клизање одоздо	Виїзд знизу
+app.effect.fade	Fade	Плавно	Einblenden	Fundido	Fondu	Zanikanie	Бледење	Плавно
+app.effect.pop	Pop	Увеличение	Aufpoppen	Aparecer	Zoom	Powiększenie	Увећање	Збільшення
+app.effect.none	None	Без эффекта	Keiner	Ninguno	Aucun	Brak	Без ефекта	Без ефекту
+app.reset	Reset app settings	Сбросить настройки	App-Einstellungen zurücksetzen	Restablecer los ajustes	Réinitialiser les réglages	Zeruj ustawienia aplikacji	Врати подешавања апликације	Скинути налаштування
+app.reset.hint	Back to the defaults; Auto-mount and Start with TV stay as they are	Вернуть значения по умолчанию; автомонтирование и запуск с ТВ не меняются	Zurück zu den Standardwerten; Auto-Einbinden und TV-Start bleiben	Volver a los valores predeterminados; el montaje automático y el inicio con la TV no cambian	Retour aux valeurs par défaut ; le montage auto et le démarrage avec la TV restent	Przywróć domyślne; automontowanie i start z telewizorem pozostają	Враћање подразумеваних вредности; аутомонтирање и покретање са ТВ-ом остају	Повернути типові значення; автомонтування і запуск з ТБ не змінюються
+app.confirmReset	Reset the settings of this app?	Сбросить настройки приложения?	Die Einstellungen dieser App zurücksetzen?	¿Restablecer los ajustes de esta aplicación?	Réinitialiser les réglages de cette application ?	Wyzerować ustawienia tej aplikacji?	Вратити подешавања ове апликације?	Скинути налаштування цього застосунку?
+dialog.cancel	Cancel	Отмена	Abbrechen	Cancelar	Annuler	Anuluj	Одустани	Скасувати
+dialog.confirm	Confirm	Подтвердить	Bestätigen	Confirmar	Confirmer	Potwierdź	Потврди	Підтвердити
+lang.auto	TV settings	Настройки ТВ	TV-Einstellungen	Ajustes del TV	Paramètres du téléviseur	Ustawienia telewizora	Подешавања ТВ-а	Налаштування ТВ
+lang.en	English	English	English	English	English	English	English	English
+lang.ru	Русский	Русский	Русский	Русский	Русский	Русский	Русский	Русский
+lang.de	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch	Deutsch
+lang.es	Español	Español	Español	Español	Español	Español	Español	Español
+lang.fr	Français	Français	Français	Français	Français	Français	Français	Français
+lang.pl	Polski	Polski	Polski	Polski	Polski	Polski	Polski	Polski
+lang.sr	Српски	Српски	Српски	Српски	Српски	Српски	Српски	Српски
+lang.uk	Українська	Українська	Українська	Українська	Українська	Українська	Українська	Українська
+accent.red	Red	Красный	Rot	Rojo	Rouge	Czerwony	Црвена	Червоний
+accent.orange	Orange	Оранжевый	Orange	Naranja	Orange	Pomarańczowy	Наранџаста	Оранжевий
+accent.amber	Amber	Янтарный	Bernstein	Ámbar	Ambre	Bursztynowy	Ћилибарска	Бурштиновий
+accent.yellow	Yellow	Жёлтый	Gelb	Amarillo	Jaune	Żółty	Жута	Жовтий
+accent.lime	Lime	Лаймовый	Limette	Lima	Citron vert	Limonkowy	Лимета	Лаймовий
+accent.green	Green	Зелёный	Grün	Verde	Vert	Zielony	Зелена	Зелений
+accent.emerald	Emerald	Изумрудный	Smaragd	Esmeralda	Émeraude	Szmaragdowy	Смарагдна	Смарагдовий
+accent.teal	Teal	Бирюзовый	Blaugrün	Verde azulado	Bleu-vert	Morski	Тиркизна	Бірюзовий
+accent.cyan	Cyan	Голубой	Cyan	Cian	Cyan	Cyjan	Цијан	Циан
+accent.azure	Azure	Лазурный	Azur	Azur	Azur	Lazurowy	Азурна	Небесний
+accent.blue	Blue	Синий	Blau	Azul	Bleu	Niebieski	Плава	Синій
+accent.violet	Violet	Фиолетовый	Violett	Violeta	Violet	Fioletowy	Виолетна	Фіолетовий
+accent.purple	Purple	Сиреневый	Purpur	Púrpura	Pourpre	Purpurowy	Пурпурна	Пурпуровий
+accent.orchid	Orchid	Лиловый	Orchidee	Orquídea	Orchidée	Orchidea	Орхидеја	Орхідея
+accent.magenta	Magenta	Пурпурный	Magenta	Magenta	Magenta	Magenta	Магента	Маджента
+accent.pink	Pink	Розовый	Pink	Rosa	Rose	Różowy	Роза	Рожевий
+accent.gray	Grey	Серый	Grau	Gris	Gris	Szary	Сива	Сірий
+accent.silver	Silver	Серебряный	Silber	Plateado	Argent	Srebrny	Сребрна	Срібний
+accent.slate	Slate	Сланцевый	Schiefer	Pizarra	Ardoise	Łupkowy	Шкриљац	Сланцевий
+accent.white	White	Белый	Weiß	Blanco	Blanc	Biały	Бела	Білий
+accent.black	Black	Чёрный	Schwarz	Negro	Noir	Czarny	Црна	Чорний
+accent.crimson	Crimson	Малиновый	Karmesinrot	Carmesí	Cramoisi	Karmazynowy	Гримизна	Малиновий
+accent.gold	Gold	Золотой	Gold	Dorado	Or	Złoty	Златна	Золотий
+accent.mint	Mint	Мятный	Minze	Menta	Menthe	Miętowy	Мента	М'ятний
+accent.sky	Sky	Небесный	Himmelblau	Celeste	Ciel	Niebieski nieba	Небеска	Небесний
+accent.indigo	Indigo	Индиго	Indigo	Índigo	Indigo	Indygo	Индиго	Індиго
+accent.rose	Rose	Алый	Rose	Rosa oscuro	Rose foncé	Różany	Ружа	Червоно-рожевий
+accent.coral	Coral	Коралловый	Koralle	Coral	Corail	Koralowy	Корална	Кораловий
+hint.openSection	OK — open	OK — открыть	OK — öffnen	OK — abrir	OK — ouvrir	OK — otwórz	OK — отвори	OK — відкрити
+hint.pickOption	OK — select	OK — выбрать	OK — wählen	OK — elegir	OK — choisir	OK — wybierz	OK — изабери	OK — вибрати
+hint.changeValue	OK — change, ◀ — sections	OK — изменить, ◀ — разделы	OK — ändern, ◀ — Abschnitte	OK — cambiar, ◀ — secciones	OK — modifier, ◀ — sections	OK — zmień, ◀ — sekcje	OK — промени, ◀ — одељци	OK — змінити, ◀ — розділи
+hint.scroll	▲ ▼ — scroll	▲ ▼ — прокрутка	▲ ▼ — blättern	▲ ▼ — desplazar	▲ ▼ — défiler	▲ ▼ — przewijaj	▲ ▼ — померај	▲ ▼ — прокрутка
+hint.back	Back — go back	Back — назад	Back — zurück	Back — atrás	Back — retour	Back — wstecz	Back — назад	Back — назад
+info.app	Application	Приложение	Anwendung	Aplicación	Application	Aplikacja	Апликација	Застосунок
+info.version	Version	Версия	Version	Versión	Version	Wersja	Верзија	Версія
+unit.sec	{n} s	{n} с	{n} s	{n} s	{n} s	{n} s	{n} с	{n} с
+unit.decimal	.	,	,	,	,	,	,	,
+unit.off	Off	Откл.	Aus	No	Non	Wył.	Иск.	Вимк.
+unit.mb	{n} MB	{n} МБ	{n} MB	{n} MB	{n} Mo	{n} MB	{n} MB	{n} МБ
+unit.gb	{n} GB	{n} ГБ	{n} GB	{n} GB	{n} Go	{n} GB	{n} GB	{n} ГБ
