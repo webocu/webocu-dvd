@@ -52,7 +52,7 @@ the mount table and sysfs.
 | `src/prefs.rs` | every option (kind, range, default), the settings file, the palette |
 | `src/ui.rs`, `paint.rs`, `text.rs` | textures, rounded shapes, text, the toast, the dialog |
 | `pkg/scripts/dvd.sh` | the watcher, Start with TV, eject (root, busybox sh) |
-| `helpers/src/*.c` | cdprobe, udffs, cddafs |
+| `helpers/src/*.c` | discfs: the dispatcher (`discfs.c`), probe and the tray (`cdprobe.c`), udf (`udffs.c`), cdda (`cddafs.c`) |
 | `tools/build-deps.sh` | the helpers' libraries and tools, built once in the image |
 | `tools/build-helpers.sh` | the helpers for the package, and the check of what they link |
 | `tools/sdl-webos-dvd.patch` | what SDL-webOS needed (WebOCU Shades' patch) |
@@ -69,8 +69,11 @@ Window, input, drawing and the bus are WebOCU Shades' kit, copied rather than sh
 - **Scripts that run on the TV** are POSIX sh for BusyBox: `make lint` runs `sh -n` under both, and
   their tests (`tools/test-*.sh`) run under busybox sh and dash. A root script always exits 0 and
   says `ok …` or `error …` on its last line.
-- **Helpers** link only what the TV has (glibc, libfuse 2, glib, zlib) or what the package carries;
-  `make helpers` checks it.
+- **Helpers** need no library of the TV's: `discfs` and `lsdvd` are static; `fuseiso` may use only
+  glibc, glib and zlib, which every webOS has. `make helpers` checks it. The static ones must not
+  load anything at run time either: a static glibc follows `dlopen`, iconv (gconv modules),
+  `getpw*` (NSS) and `setlocale` into the TV's files, so don't call them, or libcdio's
+  `cdio_get_cdtext`, which uses iconv (`helpers/src/discfs.c`).
 - Keep line endings as the repository sets them (`.gitattributes`, `.editorconfig`).
 
 ## Releasing

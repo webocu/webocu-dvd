@@ -1,6 +1,7 @@
-/* cdprobe: what is in the optical drive, for pkg/scripts/dvd.sh.
+/* discfs probe, unlock, eject, close: what is in the optical drive, for pkg/scripts/dvd.sh (one of
+ * discfs's commands, discfs.c).
  *
- *   cdprobe [DEV]           one line: "<kind> <id> <size> <tracks> <label>"
+ *   discfs probe [DEV]      one line: "<kind> <id> <size> <tracks> <label>"
  *                             kind:   nodrive | none | open | busy | audio | udf | iso | data
  *                             id:     a fingerprint of the disc (size + volume descriptors, or the
  *                                     TOC of an audio CD), "-" when there is no disc
@@ -8,10 +9,10 @@
  *                             tracks: audio tracks, 0 on a data disc
  *                             label:  the volume name (UDF or ISO 9660), may be empty or hold spaces;
  *                                     printable, without " and \ (it goes into JSON as it is)
- *   cdprobe unlock [DEV]    unlocks the tray, so the eject button works while a disc is mounted
- *   cdprobe eject [DEV]     unlocks and opens the tray (fails with "busy" while another program
+ *   discfs unlock [DEV]     unlocks the tray, so the eject button works while a disc is mounted
+ *   discfs eject [DEV]      unlocks and opens the tray (fails with "busy" while another program
  *                           has the drive open: unmount first)
- *   cdprobe close [DEV]     closes the tray (a drive without a tray motor says no)
+ *   discfs close [DEV]      closes the tray (a drive without a tray motor says no)
  *
  * DEV is /dev/sr0 by default. The drive is opened with O_NONBLOCK: an open like that does not lock
  * the tray and works for audio CDs too (a plain open of an audio-only CD fails, EMEDIUMTYPE).
@@ -29,6 +30,8 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+
+#include "discfs.h"
 
 #define SECTOR 2048
 #define LABEL_MAX 128
@@ -197,12 +200,11 @@ static const char *data_kind(int fd, uint64_t *h, uint64_t *size, char *label)
     return udf ? "udf" : pvd ? "iso" : "data";
 }
 
-int main(int argc, char **argv)
+/* argv[0] is the command: probe, unlock, eject or close. */
+int cdprobe_main(int argc, char **argv)
 {
-    const char *cmd =
-        argc > 1 && (!strcmp(argv[1], "unlock") || !strcmp(argv[1], "eject") || !strcmp(argv[1], "close")) ? argv[1]
-                                                                                                             : NULL;
-    const char *dev = argc > 1 + !!cmd ? argv[1 + !!cmd] : "/dev/sr0";
+    const char *cmd = strcmp(argv[0], "probe") ? argv[0] : NULL;
+    const char *dev = argc > 1 ? argv[1] : "/dev/sr0";
 
     int fd = open(dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
@@ -210,23 +212,23 @@ int main(int argc, char **argv)
             puts("nodrive - 0 0 ");
             return 0;
         }
-        fprintf(stderr, "cdprobe: %s: %s\n", dev, strerror(errno));
+        fprintf(stderr, "discfs %s: %s: %s\n", argv[0], dev, strerror(errno));
         return 1;
     }
     if (cmd && !strcmp(cmd, "close")) {
         if (ioctl(fd, CDROMCLOSETRAY, 0) < 0) {
-            fprintf(stderr, "cdprobe: close %s: %s\n", dev, strerror(errno));
+            fprintf(stderr, "discfs close: %s: %s\n", dev, strerror(errno));
             return 1;
         }
         return 0;
     }
     if (cmd) {
         if (ioctl(fd, CDROM_LOCKDOOR, 0) < 0 && !strcmp(cmd, "unlock")) {
-            fprintf(stderr, "cdprobe: unlock %s: %s\n", dev, strerror(errno));
+            fprintf(stderr, "discfs unlock: %s: %s\n", dev, strerror(errno));
             return 1;
         }
         if (!strcmp(cmd, "eject") && ioctl(fd, CDROMEJECT, 0) < 0) {
-            fprintf(stderr, "cdprobe: eject %s: %s\n", dev, errno == EBUSY ? "busy" : strerror(errno));
+            fprintf(stderr, "discfs eject: %s: %s\n", dev, errno == EBUSY ? "busy" : strerror(errno));
             return errno == EBUSY ? 3 : 1;
         }
         return 0;

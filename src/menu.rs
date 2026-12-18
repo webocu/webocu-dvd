@@ -117,7 +117,7 @@ fn about_lines(version: &str) -> Vec<(bool, String)> {
         ("Author", "etix"),
         ("License", "MIT License — free to use, modify and distribute, with attribution"),
         ("Uses", "SDL-webOS 2.30 (zlib), the png, ab_glyph and serde_json crates (MIT/Apache-2.0), Lucide icons (ISC), the TV's LG Smart UI fonts"),
-        ("Disc helpers", "libudfread 1.1.2 (LGPL-2.1), libcdio 2.1.0 (GPL-3.0), libdvdread 6.1.3, lsdvd 0.17, fuseiso 20070708 (GPL-2.0); their licences and sources are listed in licenses/ in the app's folder"),
+        ("Disc helpers", "libudfread 1.1.2 (LGPL-2.1), libcdio 2.1.0 (GPL-3.0), libdvdcss 1.4.3 (GPL-2.0), libfuse 2.9.9 (LGPL-2.1), glibc 2.12 (LGPL-2.1), libdvdread 6.1.3, lsdvd 0.17, fuseiso 20070708 (GPL-2.0); their licences and sources are listed in licenses/ in the app's folder"),
         ("Project", "https://github.com/webocu/webocu-dvd"),
         ("Application ID", "webocu.dvd"),
     ] {

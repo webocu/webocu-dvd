@@ -15,17 +15,21 @@
 # Homebrew Channel answers a non-zero exit with an error of its own, which the app would read as
 # "no root".
 #
-# The watcher looks at the drive every STEP seconds (bin/cdprobe from the package's helpers) and
-# keeps the disc mounted, read only, at /tmp/usb/sr0/sr0, through the TV's own FUSE:
-#   udf    data DVD/CD in UDF, DVD-Video, UDF bridge   helpers/bin/udffs
+# The watcher looks at the drive every STEP seconds (discfs probe, from the package's helpers/bin)
+# and keeps the disc mounted, read only, at /tmp/usb/sr0/sr0, through the kernel's FUSE:
+#   udf    data DVD/CD in UDF, DVD-Video, UDF bridge   helpers/bin/discfs udf
 #   iso    ISO 9660 CD/DVD, Joliet, Rock Ridge         helpers/bin/fuseiso
-#   audio  audio CD, one WAV a track                   helpers/bin/cddafs
+#   audio  audio CD, one WAV a track                   helpers/bin/discfs cdda
 # /tmp/usb/<disk>/<partition> is where the TV mounts USB drives, so Pylon's usb-mount.sh shares the
-# disc into Pylon as it does a USB partition. A disc that goes away is unmounted, with the copies
-# the apps' jails have of it. What the watcher sees goes to state.json in the app's data folder
-# (written only when it changes), which the app reads without root. A disc it mounts is announced
-# with a TV toast unless the settings say "notify":false; the texts come from notify.txt, which the
-# app writes in its language. At boot a disc already in the drive is not announced.
+# disc into Pylon as it does a USB partition. Pylon can mount discs there itself: the first mount
+# stays, whoever made it. Ours are named "<app id>:<disc id>" in /proc/mounts; another program's
+# mount of the disc is used as it is, and of two mounts made at the same moment the later one is
+# taken away (settle). A disc that goes away is unmounted, whoever mounted it, with the copies the
+# apps' jails have of it; Auto-mount off unmounts only ours. What the watcher sees goes to
+# state.json in the app's data folder (written only when it changes), which the app reads without
+# root. A disc it finds mounted is announced with a TV toast unless the settings say
+# "notify":false; the texts come from notify.txt, which the app writes in its language. At boot a
+# disc already in the drive is not announced.
 #
 # The init.d link follows the other webocu apps (webocu-shades' autostart.sh): run-parts skips names
 # with a dot and files without the x bit, so the link is 00_<id with _ for every other character>_
@@ -34,7 +38,7 @@
 # seconds apart: an update makes it vanish for a moment) the link and the copy are removed.
 #
 # Everything outside the TV's own paths can be set from the environment (tools/test-dvd.sh):
-# APP_ID APPS DATA_ROOT INITD HELPERS DVD_DEV SYS_BLOCK DVD_MNT JAILS MOUNTS PROC PIDF EJECTF OUTF LUNA_SEND
+# APP_ID APPS DATA_ROOT INITD HELPERS DVD_DEV FUSE_DEV SYS_BLOCK DVD_MNT JAILS MOUNTS PROC PIDF EJECTF OUTF LUNA_SEND
 # UMOUNT FUSERMOUNT STEP GONE_WAIT TRIES ROUNDS (the watcher's rounds; 0: for ever) DVD_START
 
 SELF=$(readlink -f "$0" 2>/dev/null || echo "$0")
@@ -65,6 +69,7 @@ NOTIFY=$DATA/notify.txt
 LOGF=$DATA/dvd.log
 HELPERS=${HELPERS:-$APP_DIR/helpers/bin}
 DEV=${DVD_DEV:-/dev/sr0}
+FUSE_DEV=${FUSE_DEV:-/dev/fuse}
 SYS_BLOCK=${SYS_BLOCK:-/sys/block/$(basename "$DEV")}
 MNT=${DVD_MNT:-/tmp/usb/sr0/sr0}
 JAILS=${JAILS:-/var/palm/jail}
@@ -130,9 +135,9 @@ put_copy() {
 
 # ---- the drive ---------------------------------------------------------------------------------
 
-# One line from cdprobe into kind, id, size, tracks, label.
+# One line from discfs probe into kind, id, size, tracks, label.
 probe() {
-    line=$("$HELPERS/cdprobe" "$DEV" 2>/dev/null) || line="none - 0 0 "
+    line=$("$HELPERS/discfs" probe "$DEV" 2>/dev/null) || line="none - 0 0 "
     kind=${line%% *}
     rest=${line#* }
     id=${rest%% *}
@@ -153,36 +158,73 @@ model() {
     printf '%s %s' "$v" "$m" | tr -d '"\\' | tr -s '\t\r\n ' ' ' | sed 's/^ //; s/ $//'
 }
 
-is_mounted() { awk -v m="$MNT" '$2 == m { f = 1 } END { exit !f }' "$MOUNTS"; }
+# The mounts at MNT, one name a line, the first (lowest) first: ours are "<app id>:<disc id>",
+# Pylon's "/dev/sr0:<its id>".
+sources() { awk -v m="$MNT" '$2 == m { print $1 }' "$MOUNTS"; }
+mounts_at() { awk -v m="$MNT" '$2 == m { n++ } END { print n + 0 }' "$MOUNTS"; }
+is_mounted() { [ "$(mounts_at)" -gt 0 ]; }
 
-# The disc, unmounted: the jails' bind copies first (/var/palm/jail/<app>/tmp/usb/sr0/sr0, made by
-# Pylon's usb-mount.sh), then the mount itself.
-unmount_disc() {
+# The jails' bind copies of the disc (/var/palm/jail/<app>/tmp/usb/sr0/sr0, made by Pylon's
+# usb-mount.sh), unmounted: they go before the mount they show.
+unmount_jails() {
     for m in $(awk -v j="$JAILS/" -v m="$MNT" 'index($2, j) == 1 && substr($2, length($2) - length(m) + 1) == m { print $2 }' "$MOUNTS"); do
         $UMOUNT -l "$m" && log "unmounted $m"
     done
-    if is_mounted; then
-        $FUSERMOUNT -u "$MNT" 2>/dev/null || $FUSERMOUNT -u -z "$MNT" 2>/dev/null || $UMOUNT -l "$MNT"
-        log "unmounted $MNT"
-    fi
+}
+
+# The top mount at MNT (the last one made).
+unmount_top() {
+    $FUSERMOUNT -u "$MNT" 2>/dev/null || $FUSERMOUNT -u -z "$MNT" 2>/dev/null || $UMOUNT -l "$MNT"
+}
+
+# Every mount at MNT, ours or another program's, with the jails' copies: the disc left, or ⏏.
+unmount_disc() {
+    unmount_jails
+    n=0
+    while is_mounted && [ "$n" -lt 4 ]; do
+        s=$(sources | tail -n 1)
+        unmount_top
+        log "unmounted $MNT ($s)"
+        n=$((n + 1))
+    done
+}
+
+# Only when the disc is mounted by us (Auto-mount off, the app gone): another program's stays.
+unmount_ours() {
+    case $(sources | head -n 1) in "$APP_ID":*) unmount_disc ;; esac
+}
+
+# Two programs that mounted the disc at the same moment: the first mount stays, the later ones go,
+# the top one first (the jails' copies before them; Pylon binds the one left again).
+settle() {
+    n=0
+    while [ "$(mounts_at)" -gt 1 ] && [ "$n" -lt 4 ]; do
+        [ "$n" = 0 ] && unmount_jails
+        s=$(sources | tail -n 1)
+        unmount_top
+        log "two mounts at $MNT: the later one ($s) taken away"
+        n=$((n + 1))
+    done
 }
 
 mount_iso() {
     # fuseiso opens the drive the usual way, which locks the tray: unlocked after
-    "$HELPERS/fuseiso" -n "$DEV" "$MNT" -o allow_other,ro || return 1
-    "$HELPERS/cdprobe" unlock "$DEV" || log "could not unlock the tray"
+    "$HELPERS/fuseiso" -n "$DEV" "$MNT" -o "allow_other,ro,fsname=$APP_ID:$id" || return 1
+    "$HELPERS/discfs" unlock "$DEV" || log "could not unlock the tray"
 }
 
-mount_disc() { # kind
+mount_disc() { # kind; the mount is named "<app id>:<disc id>"
+    # every helper mounts through the kernel's FUSE: say so when this TV has none
+    [ -c "$FUSE_DEV" ] || { echo "this TV's kernel has no FUSE ($FUSE_DEV)"; return 1; }
     mkdir -p "$MNT" || return 1
     case $1 in
     udf)
         # a bridge disc whose UDF side libudfread cannot read may still have a good ISO side
-        "$HELPERS/udffs" "$DEV" "$MNT" -o allow_other ||
-            { log "udffs failed, trying the disc as ISO 9660"; mount_iso; }
+        "$HELPERS/discfs" udf "$DEV" "$MNT" -o "allow_other,fsname=$APP_ID:$id" ||
+            { log "discfs udf failed, trying the disc as ISO 9660"; mount_iso; }
         ;;
     iso) mount_iso ;;
-    audio) "$HELPERS/cddafs" "$DEV" "$MNT" -o allow_other ;;
+    audio) "$HELPERS/discfs" cdda "$DEV" "$MNT" -o "allow_other,fsname=$APP_ID:$id" ;;
     *) return 1 ;;
     esac
 }
@@ -227,6 +269,19 @@ announce() { # kind label n
     log "toast \"$t\": $(printf '%s' "$r" | cut -c1-120)"
 }
 
+# A disc now mounted, by us ("ours") or by the program named: its titles, the log, the toast.
+found() {
+    titles=$(titles_of)
+    video=false
+    [ "$titles" -gt 0 ] && video=true
+    by=
+    [ "$1" = ours ] || by=", mounted by another program ($1)"
+    log "mounted the $kind disc \"$label\" ($id) at $MNT$([ "$video" = true ] && echo ", DVD-Video, $titles titles")$by"
+    if [ -z "$quiet" ]; then
+        if [ "$video" = true ]; then announce video "$label" "$titles"; else announce "$kind" "$label" "$tracks"; fi
+    fi
+}
+
 # ---- the watcher -------------------------------------------------------------------------------
 
 # The pid of a watcher that runs now (its pid file, and that pid still runs this script).
@@ -236,7 +291,7 @@ other_daemon() {
 }
 
 stop_daemon() {
-    unmount_disc
+    unmount_ours
     probe
     write_state false false false 0 ""
     [ "$(cat "$PIDF" 2>/dev/null)" = $$ ] && rm -f "$PIDF"
@@ -266,7 +321,7 @@ daemon() {
     while :; do
         if gone; then
             cleanup
-            unmount_disc
+            unmount_ours
             break
         fi
         probe
@@ -276,23 +331,32 @@ daemon() {
             if [ -n "$req" ] && [ "$req" != "$used" ] && [ "${req%% *}" = "$id" ]; then
                 is_mounted && unmount_disc
                 current=
-            elif [ "$kind $id" != "$current" ] || ! is_mounted; then
-                # the last disc, or what a watcher before this one left mounted
-                is_mounted && unmount_disc
-                current=
-                video=false
-                titles=0
-                if [ "$kind $id" != "$failed" ]; then
+            else
+                settle
+                b=$(sources | head -n 1)
+                case $b in
+                "$APP_ID:$id") [ "$kind $id" = "$current" ] || { unmount_disc; b=; } ;; # a watcher before this one left it
+                "$APP_ID":*) unmount_disc; b= ;; # ours, of a disc that left
+                esac
+                # the mount this disc had went away: mounted again
+                [ -z "$b" ] && [ "$kind $id" = "$current" ] && current=
+                if [ "$kind $id" = "$current" ]; then
+                    :
+                elif [ -n "$b" ]; then
+                    # another program mounted it (Pylon's usb-mount.sh): used as it is
+                    current="$kind $id"
+                    failed=
+                    err=
+                    found "$b"
+                elif [ "$kind $id" != "$failed" ]; then
+                    video=false
+                    titles=0
                     if mount_disc "$kind" >"$OUTF" 2>&1 </dev/null; then
                         current="$kind $id"
                         failed=
                         err=
-                        titles=$(titles_of)
-                        [ "$titles" -gt 0 ] && video=true
-                        log "mounted the $kind disc \"$label\" ($id) at $MNT$([ "$video" = true ] && echo ", DVD-Video, $titles titles")"
-                        if [ -z "$quiet" ]; then
-                            if [ "$video" = true ]; then announce video "$label" "$titles"; else announce "$kind" "$label" "$tracks"; fi
-                        fi
+                        [ -s "$OUTF" ] && log "$(tr '\n' ' ' <"$OUTF" | cut -c1-200)"
+                        found ours
                     else
                         failed="$kind $id"
                         err=$(tail -n 1 "$OUTF" 2>/dev/null | tr -d '"\\' | tr '\t\r' '  ' | cut -c1-120)
@@ -428,7 +492,7 @@ do_eject() {
     unmount_disc
     n=0
     while :; do
-        out=$("$HELPERS/cdprobe" eject "$DEV" 2>&1) && break
+        out=$("$HELPERS/discfs" eject "$DEV" 2>&1) && break
         n=$((n + 1))
         if [ "$n" -ge "$TRIES" ]; then
             # no luck: the watcher may mount the disc again
@@ -445,7 +509,7 @@ do_eject() {
 }
 
 do_close() {
-    if out=$("$HELPERS/cdprobe" close "$DEV" 2>&1); then
+    if out=$("$HELPERS/discfs" close "$DEV" 2>&1); then
         log "tray closed"
         echo "ok closed"
     else

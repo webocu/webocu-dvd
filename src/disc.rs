@@ -12,7 +12,7 @@ pub struct Disc {
     pub drive: bool,
     /// Vendor and model, from sysfs.
     pub model: String,
-    /// cdprobe's word: nodrive none open busy udf iso audio data.
+    /// `discfs probe`'s word: nodrive none open busy udf iso audio data.
     pub kind: String,
     /// The volume name (UDF or ISO 9660); may be empty.
     pub label: String,

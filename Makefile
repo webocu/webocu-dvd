@@ -40,7 +40,7 @@ ARM      := armv7-unknown-linux-gnueabi
 ARM_BIN  := target/$(ARM)/release/$(BIN)
 HOST_BIN := target/release/$(BIN)
 SDL_SO   := build/sdl/lib/libSDL2-2.0.so.0
-HELPERS  := build/helpers/bin/cdprobe
+HELPERS  := build/helpers/bin/discfs
 IPK      := dist/$(APP_ID)_$(VERSION)_arm.ipk
 STAMPS   := build/.stamps
 
@@ -125,8 +125,8 @@ build: host ipk ## the desktop binary, the TV binary, the helpers and the packag
 
 check: lint test arm ipk ## everything a change needs before it goes to the TV
 
-helpers: $(HELPERS) ## the disc helpers for the TV (cdprobe, udffs, cddafs, fuseiso, lsdvd) -> build/helpers
-$(HELPERS): tools/build-helpers.sh $(wildcard helpers/src/*.c) | $(STAMPS)/image
+helpers: $(HELPERS) ## the disc helpers for the TV (discfs, fuseiso, lsdvd) -> build/helpers
+$(HELPERS): tools/build-helpers.sh $(wildcard helpers/src/*.[ch]) $(STAMPS)/image
 	$(RUN) sh tools/build-helpers.sh
 
 fmt: | $(STAMPS)/image ## rustfmt the sources

@@ -1,20 +1,30 @@
-/* udffs: a UDF disc (data DVD/CD, DVD-Video, UDF bridge) or image as a read-only FUSE file system.
- * Glue only: the file system is libudfread's, the FUSE side is the TV's own libfuse 2.9
- * (/usr/lib/libfuse.so.2). Built against libfuse 2.9.9 like the TV's.
+/* discfs udf: a UDF disc (data DVD/CD, DVD-Video, UDF bridge) or image as a read-only FUSE file
+ * system (one of discfs's commands, discfs.c). Glue only: the file system is libudfread's, CSS is
+ * libdvdcss's, the FUSE side libfuse 2.9.9's, all linked into discfs: only the kernel's FUSE
+ * (/dev/fuse) is needed.
  *
- *   udffs <device|image> <mountpoint> [FUSE options: -f, -d, -o allow_other,...]
+ *   discfs udf <device|image> <mountpoint> [FUSE options: -f, -d, -o allow_other,fsname=...]
  *
  * The device is opened with O_NONBLOCK: such an open does not lock the tray, so the eject button
- * works while the disc is mounted (reads then fail and dvd-watch.sh unmounts). Reads go through our
- * own block input (pread with 64-bit offsets), so files past 2 GiB on a DVD read on this 32-bit
- * userland too. libudfread is not thread-safe: one lock around every call into it.
+ * works while the disc is mounted (reads then fail, and the watcher, pkg/scripts/dvd.sh, unmounts).
+ * Reads go through our own block input (pread with 64-bit offsets), so files past 2 GiB on a DVD
+ * read on this 32-bit userland too.
+ *
+ * A scrambled DVD-Video (CSS) in a drive: libdvdcss authenticates with the drive, which otherwise
+ * reads no scrambled block at all, and the VOB files come out decrypted, as a copy of the disc's
+ * VIDEO_TS folder would be, so that players read them as plain files. A drive set to another region
+ * than the disc's still reads nothing.
+ *
+ * libudfread and libdvdcss are not thread-safe: one lock around every call into them.
  */
 #define FUSE_USE_VERSION 26
 #define _GNU_SOURCE
+#include <dvdcss/dvdcss.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <fuse.h>
 #include <limits.h>
+#include <linux/cdrom.h>
 #include <linux/fs.h>
 #include <pthread.h>
 #include <stddef.h>
@@ -29,11 +39,14 @@
 #include <udfread/udfread.h>
 #include <unistd.h>
 
+#include "discfs.h"
+
 static udfread *udf;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static time_t mount_time;
 static uint32_t disc_blocks;
 static const char *device;
+static int drive_fd = -1; /* the device when it is a drive (not an image), for the tray lock */
 
 /* ---- block input: the disc, read with pread ---------------------------------------------- */
 
@@ -80,10 +93,12 @@ static udfread_block_input *dev_open(const char *path)
         return NULL;
     struct stat st;
     uint64_t bytes = 0;
-    if (fstat(fd, &st) == 0 && S_ISBLK(st.st_mode))
+    if (fstat(fd, &st) == 0 && S_ISBLK(st.st_mode)) {
         ioctl(fd, BLKGETSIZE64, &bytes);
-    else if (fstat(fd, &st) == 0)
+        drive_fd = fd;
+    } else if (fstat(fd, &st) == 0) {
         bytes = (uint64_t)st.st_size;
+    }
     disc_blocks = (uint32_t)(bytes / UDF_BLOCK_SIZE);
     struct dev_input *d = calloc(1, sizeof *d);
     if (!d) {
@@ -96,6 +111,105 @@ static udfread_block_input *dev_open(const char *path)
     d->fd = fd;
     return &d->in;
 }
+
+/* ---- CSS: the VOBs of a scrambled DVD-Video, through libdvdcss ----------------------------- */
+
+#define CSS_RUN 64 /* blocks per libdvdcss read: 128 KiB, as much as FUSE asks for at once */
+
+static dvdcss_t css;     /* set only for a scrambled DVD-Video in a drive */
+static int css_key = -1; /* the block whose title key libdvdcss holds now */
+static unsigned char css_buf[CSS_RUN * DVDCSS_BLOCK_SIZE];
+
+/* A DVD-Video in a drive: libdvdcss, if the disc is scrambled. */
+static void css_open(void)
+{
+    UDFDIR *dir = udfread_opendir(udf, "/VIDEO_TS");
+    if (!dir || drive_fd < 0) {
+        if (dir)
+            udfread_closedir(dir);
+        return;
+    }
+    udfread_closedir(dir);
+    setenv("DVDCSS_CACHE", "off", 1); /* no key files left behind in root's home */
+    css = dvdcss_open(device);
+    if (css && !dvdcss_is_scrambled(css)) {
+        dvdcss_close(css);
+        css = NULL;
+    }
+    /* libdvdcss opens the drive the usual way, which locks the tray: unlock it, so the eject
+     * button keeps working. */
+    ioctl(drive_fd, CDROM_LOCKDOOR, 0);
+    fprintf(stderr, "discfs udf: %s: DVD-Video, %s\n", device, css ? "CSS, decrypted" : "not scrambled");
+}
+
+/* The block that holds the title key for `path`, or 0: not a VOB, read it as it is. A title's VOBs
+ * (VTS_nn_1.VOB, VTS_nn_2.VOB, ...) share the key at the start of the first one, as libdvdread has
+ * it; a menu (VIDEO_TS.VOB, VTS_nn_0.VOB) has its own. */
+static uint32_t css_key_block(const char *path, UDFFILE *f)
+{
+    static const char dir[] = "/VIDEO_TS/";
+    size_t len = strlen(path);
+    if (!css || strncmp(path, dir, sizeof dir - 1) || len < 4 || strcmp(path + len - 4, ".VOB"))
+        return 0;
+    const char *name = path + sizeof dir - 1; /* VTS_01_2.VOB */
+    if (strlen(name) == 12 && !strncmp(name, "VTS_", 4) && name[7] >= '2' && name[7] <= '9') {
+        char first[] = "/VIDEO_TS/VTS_nn_1.VOB";
+        memcpy(first + 14, name + 4, 2);
+        UDFFILE *t = udfread_file_open(udf, first);
+        if (t) {
+            uint32_t lba = udfread_file_lba(t, 0);
+            udfread_file_close(t);
+            if (lba)
+                return lba;
+        }
+    }
+    return udfread_file_lba(f, 0);
+}
+
+/* Whole blocks through libdvdcss, which decrypts the scrambled ones; runs of blocks that lie one
+ * after another on the disc in one read. */
+static int css_read(UDFFILE *f, uint32_t key, char *buf, size_t size, off_t off)
+{
+    int64_t end = udfread_file_size(f);
+    if (off >= end)
+        return 0;
+    if ((int64_t)size > end - off)
+        size = (size_t)(end - off);
+    if ((int)key != css_key) {
+        if (dvdcss_seek(css, (int)key, DVDCSS_SEEK_KEY) < 0)
+            return -EIO;
+        css_key = (int)key;
+    }
+    size_t got = 0;
+    while (got < size) {
+        uint32_t block = (uint32_t)((off + (off_t)got) / DVDCSS_BLOCK_SIZE);
+        size_t skip = (size_t)((off + (off_t)got) % DVDCSS_BLOCK_SIZE);
+        uint32_t want = (uint32_t)((skip + size - got + DVDCSS_BLOCK_SIZE - 1) / DVDCSS_BLOCK_SIZE);
+        uint32_t lba = udfread_file_lba(f, block), n = 1;
+        if (!lba)
+            break;
+        while (n < want && n < CSS_RUN && udfread_file_lba(f, block + n) == lba + n)
+            n++;
+        if (dvdcss_seek(css, (int)lba, DVDCSS_NOFLAGS) < 0)
+            break;
+        int r = dvdcss_read(css, css_buf, (int)n, DVDCSS_READ_DECRYPT);
+        if (r <= 0)
+            break;
+        size_t len = (size_t)r * DVDCSS_BLOCK_SIZE - skip;
+        if (len > size - got)
+            len = size - got;
+        memcpy(buf + got, css_buf + skip, len);
+        got += len;
+        if ((uint32_t)r < n)
+            break;
+    }
+    return got ? (int)got : -EIO;
+}
+
+struct open_file {
+    UDFFILE *f;
+    uint32_t key; /* css_key_block(): 0 for a plain file */
+};
 
 /* ---- file system ------------------------------------------------------------------------- */
 
@@ -202,12 +316,19 @@ static int u_open(const char *path, struct fuse_file_info *fi)
 {
     if ((fi->flags & O_ACCMODE) != O_RDONLY)
         return -EROFS;
+    struct open_file *o = calloc(1, sizeof *o);
+    if (!o)
+        return -ENOMEM;
     pthread_mutex_lock(&lock);
-    UDFFILE *f = udfread_file_open(udf, path);
+    o->f = udfread_file_open(udf, path);
+    if (o->f)
+        o->key = css_key_block(path, o->f);
     pthread_mutex_unlock(&lock);
-    if (!f)
+    if (!o->f) {
+        free(o);
         return -ENOENT;
-    fi->fh = (uint64_t)(uintptr_t)f;
+    }
+    fi->fh = (uint64_t)(uintptr_t)o;
     fi->keep_cache = 1;
     return 0;
 }
@@ -215,15 +336,20 @@ static int u_open(const char *path, struct fuse_file_info *fi)
 static int u_read(const char *path, char *buf, size_t size, off_t off, struct fuse_file_info *fi)
 {
     (void)path;
-    UDFFILE *f = (UDFFILE *)(uintptr_t)fi->fh;
+    struct open_file *o = (struct open_file *)(uintptr_t)fi->fh;
     size_t got = 0;
     int ret = 0;
     pthread_mutex_lock(&lock);
-    if (udfread_file_seek(f, off, UDF_SEEK_SET) < 0) {
+    if (o->key) {
+        ret = css_read(o->f, o->key, buf, size, off);
+        pthread_mutex_unlock(&lock);
+        return ret;
+    }
+    if (udfread_file_seek(o->f, off, UDF_SEEK_SET) < 0) {
         ret = -EIO;
     } else {
         while (got < size) {
-            ssize_t r = udfread_file_read(f, buf + got, size - got);
+            ssize_t r = udfread_file_read(o->f, buf + got, size - got);
             if (r < 0) {
                 ret = -EIO;
                 break;
@@ -241,9 +367,11 @@ static int u_read(const char *path, char *buf, size_t size, off_t off, struct fu
 static int u_release(const char *path, struct fuse_file_info *fi)
 {
     (void)path;
+    struct open_file *o = (struct open_file *)(uintptr_t)fi->fh;
     pthread_mutex_lock(&lock);
-    udfread_file_close((UDFFILE *)(uintptr_t)fi->fh);
+    udfread_file_close(o->f);
     pthread_mutex_unlock(&lock);
+    free(o);
     return 0;
 }
 
@@ -280,37 +408,41 @@ static int take_device(void *data, const char *arg, int key, struct fuse_args *o
     return 1;
 }
 
-int main(int argc, char **argv)
+int udffs_main(int argc, char **argv)
 {
     struct fuse_args args = FUSE_ARGS_INIT(argc, argv);
     if (fuse_opt_parse(&args, NULL, NULL, take_device) < 0)
         return 1;
     if (!device) {
-        fprintf(stderr, "usage: %s <device|image> <mountpoint> [-f] [-o allow_other,...]\n", argv[0]);
+        fprintf(stderr, "usage: discfs udf <device|image> <mountpoint> [-f] [-o allow_other,fsname=...]\n");
         return 1;
     }
 
     udfread_block_input *in = dev_open(device);
     if (!in) {
-        fprintf(stderr, "udffs: %s: %s\n", device, strerror(errno));
+        fprintf(stderr, "discfs udf: %s: %s\n", device, strerror(errno));
         return 1;
     }
     udf = udfread_init();
     if (!udf || udfread_open_input(udf, in) < 0) {
-        fprintf(stderr, "udffs: %s: no UDF file system\n", device);
+        fprintf(stderr, "discfs udf: %s: no UDF file system\n", device);
         return 2;
     }
     const char *vol = udfread_get_volume_id(udf);
-    fprintf(stderr, "udffs: %s: volume \"%s\"\n", device, vol ? vol : "");
+    fprintf(stderr, "discfs udf: %s: volume \"%s\"\n", device, vol ? vol : "");
     mount_time = time(NULL);
+    css_open();
 
+    /* Ours first: an fsname on the command line (dvd.sh's name for its mounts) comes later and wins. */
     char opts[PATH_MAX + 128];
     snprintf(opts, sizeof opts,
              "-oro,fsname=%s,subtype=udf,attr_timeout=60,entry_timeout=60,negative_timeout=60",
              device);
-    fuse_opt_add_arg(&args, opts);
+    fuse_opt_insert_arg(&args, 1, opts);
     int ret = fuse_main(args.argc, args.argv, &ops, NULL);
     fuse_opt_free_args(&args);
+    if (css)
+        dvdcss_close(css);
     udfread_close(udf);
     return ret;
 }

@@ -1,8 +1,9 @@
-/* cddafs: an audio CD as a read-only FUSE file system, one WAV file per audio track
- * (track01.wav, track02.wav, ...). Glue only: the CD access is libcdio's, the FUSE side is the
- * TV's own libfuse 2.9 (/usr/lib/libfuse.so.2).
+/* discfs cdda: an audio CD as a read-only FUSE file system, one WAV file per audio track
+ * (track01.wav, track02.wav, ...; one of discfs's commands, discfs.c). Glue only: the CD access is
+ * libcdio's, the FUSE side libfuse 2.9.9's, both linked into discfs: only the kernel's FUSE
+ * (/dev/fuse) is needed.
  *
- *   cddafs <device> <mountpoint> [FUSE options: -f, -d, -o allow_other,...]
+ *   discfs cdda <device> <mountpoint> [FUSE options: -f, -d, -o allow_other,fsname=...]
  *
  * libcdio opens the drive with O_NONBLOCK, so the tray stays unlocked. A sector that cannot be
  * read after a retry is played as silence (and logged) rather than failing the whole read: a
@@ -22,6 +23,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+
+#include "discfs.h"
 
 #define RAW CDIO_CD_FRAMESIZE_RAW /* 2352 bytes: 1/75 s of 44.1 kHz 16-bit stereo */
 #define WAV_HEADER 44
@@ -100,7 +103,7 @@ static void read_sectors(lsn_t lsn, uint32_t count)
         unsigned char *p = sbuf + (size_t)i * RAW;
         if (cdio_read_audio_sectors(cdio, p, lsn + (lsn_t)i, 1) != DRIVER_OP_SUCCESS) {
             memset(p, 0, RAW);
-            fprintf(stderr, "cddafs: sector %ld unreadable, silence\n", (long)(lsn + (lsn_t)i));
+            fprintf(stderr, "discfs cdda: sector %ld unreadable, silence\n", (long)(lsn + (lsn_t)i));
         }
     }
 }
@@ -222,25 +225,25 @@ static int take_device(void *data, const char *arg, int key, struct fuse_args *o
     return 1;
 }
 
-int main(int argc, char **argv)
+int cddafs_main(int argc, char **argv)
 {
     struct fuse_args args = FUSE_ARGS_INIT(argc, argv);
     if (fuse_opt_parse(&args, NULL, NULL, take_device) < 0)
         return 1;
     if (!device) {
-        fprintf(stderr, "usage: %s <device> <mountpoint> [-f] [-o allow_other,...]\n", argv[0]);
+        fprintf(stderr, "usage: discfs cdda <device> <mountpoint> [-f] [-o allow_other,fsname=...]\n");
         return 1;
     }
 
     cdio = cdio_open(device, DRIVER_DEVICE);
     if (!cdio) {
-        fprintf(stderr, "cddafs: %s: cannot open the drive\n", device);
+        fprintf(stderr, "discfs cdda: %s: cannot open the drive\n", device);
         return 1;
     }
     track_t first = cdio_get_first_track_num(cdio);
     track_t count = cdio_get_num_tracks(cdio);
     if (first == CDIO_INVALID_TRACK || count == CDIO_INVALID_TRACK) {
-        fprintf(stderr, "cddafs: %s: no table of contents (no disc?)\n", device);
+        fprintf(stderr, "discfs cdda: %s: no table of contents (no disc?)\n", device);
         return 2;
     }
     for (track_t t = first; t < first + count && ntracks < CDIO_CD_MAX_TRACKS; t++) {
@@ -257,15 +260,16 @@ int main(int argc, char **argv)
         make_header(tr);
     }
     if (!ntracks) {
-        fprintf(stderr, "cddafs: %s: no audio tracks\n", device);
+        fprintf(stderr, "discfs cdda: %s: no audio tracks\n", device);
         return 2;
     }
-    fprintf(stderr, "cddafs: %s: %d audio tracks\n", device, ntracks);
+    fprintf(stderr, "discfs cdda: %s: %d audio tracks\n", device, ntracks);
     mount_time = time(NULL);
 
     char opts[PATH_MAX + 64];
+    /* Ours first: an fsname on the command line (dvd.sh's name for its mounts) comes later and wins. */
     snprintf(opts, sizeof opts, "-oro,fsname=%s,subtype=cdda", device);
-    fuse_opt_add_arg(&args, opts);
+    fuse_opt_insert_arg(&args, 1, opts);
     int ret = fuse_main(args.argc, args.argv, &ops, NULL);
     fuse_opt_free_args(&args);
     cdio_destroy(cdio);

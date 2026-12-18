@@ -23,21 +23,24 @@ unchanged except where noted. Each tarball is checked against its sha256 before 
 
 | Component | Licence | Shipped as | Source (sha256) |
 |---|---|---|---|
-| [libudfread](https://code.videolan.org/videolan/libudfread) 1.1.2 | LGPL-2.1-or-later | linked statically into `helpers/bin/udffs` | https://download.videolan.org/pub/videolan/libudfread/libudfread-1.1.2.tar.bz2 (`d5946f19b27288ce0911eb11fe583c136767421220ece3bafc96245efd208915`) |
-| [libcdio](https://www.gnu.org/software/libcdio/) 2.1.0 | GPL-3.0-or-later | linked statically into `helpers/bin/cddafs` | https://ftp.gnu.org/gnu/libcdio/libcdio-2.1.0.tar.bz2 (`8550e9589dbd594bfac93b81ecf129b1dc9d0d51e90f9696f1b2f9b2af32712b`) |
+| [libudfread](https://code.videolan.org/videolan/libudfread) 1.1.2 | LGPL-2.1-or-later | linked statically into `helpers/bin/discfs` | https://download.videolan.org/pub/videolan/libudfread/libudfread-1.1.2.tar.bz2 (`d5946f19b27288ce0911eb11fe583c136767421220ece3bafc96245efd208915`) |
+| [libcdio](https://www.gnu.org/software/libcdio/) 2.1.0 | GPL-3.0-or-later | linked statically into `helpers/bin/discfs` | https://ftp.gnu.org/gnu/libcdio/libcdio-2.1.0.tar.bz2 (`8550e9589dbd594bfac93b81ecf129b1dc9d0d51e90f9696f1b2f9b2af32712b`) |
 | [libdvdread](https://code.videolan.org/videolan/libdvdread) 6.1.3 | GPL-2.0-or-later | linked statically into `helpers/bin/lsdvd` | https://download.videolan.org/pub/videolan/libdvdread/6.1.3/libdvdread-6.1.3.tar.bz2 (`ce35454997a208cbe50e91232f0e73fb1ac3471965813a13b8730a8f18a15369`) |
+| [libdvdcss](https://code.videolan.org/videolan/libdvdcss) 1.4.3 | GPL-2.0-or-later | linked statically into `helpers/bin/discfs` | https://download.videolan.org/pub/videolan/libdvdcss/1.4.3/libdvdcss-1.4.3.tar.bz2 (`233cc92f5dc01c5d3a96f5b3582be7d5cee5a35a52d3a08158745d3d86070079`) |
 | [lsdvd](https://sourceforge.net/projects/lsdvd/) 0.17 | GPL-2.0 | `helpers/bin/lsdvd` | https://deb.debian.org/debian/pool/main/l/lsdvd/lsdvd_0.17.orig.tar.gz (`7d2c5bd964acd266b99a61d9054ea64e01204e8e3e1a107abe41b1274969e488`) |
 | fuseiso 20070708, with Debian's patches 20070708-3.2 | GPL-2.0 | `helpers/bin/fuseiso` | https://deb.debian.org/debian/pool/main/f/fuseiso/fuseiso_20070708.orig.tar.gz (`9bc183a99f0025d01f30ac3f3622b2602b0ad58dfb5d3acce9063d144bf77193`), https://deb.debian.org/debian/pool/main/f/fuseiso/fuseiso_20070708-3.2.debian.tar.xz (`8f26cf5994d59a9c388b758c6793551fb6008165c8169971c1ff6a60c7b93e96`) |
-| [libfuse](https://github.com/libfuse/libfuse) 2.9.9 | LGPL-2.1 | not shipped: its headers are used to build, and the helpers use the TV's own `libfuse.so.2` | https://github.com/libfuse/libfuse/releases/download/fuse-2.9.9/fuse-2.9.9.tar.gz (`d0e69d5d608cc22ff4843791ad097f554dd32540ddc9bed7638cc6fea7c1b4b5`) |
+| [libfuse](https://github.com/libfuse/libfuse) 2.9.9 | LGPL-2.1 | linked statically into `helpers/bin/discfs` and `helpers/bin/fuseiso` | https://github.com/libfuse/libfuse/releases/download/fuse-2.9.9/fuse-2.9.9.tar.gz (`d0e69d5d608cc22ff4843791ad097f554dd32540ddc9bed7638cc6fea7c1b4b5`) |
+| The GNU C Library 2.12.2, [openlgtv/glibc](https://github.com/openlgtv/glibc) as the webOS NDK [`webos-b17b4cc`](https://github.com/openlgtv/buildroot-nc4/releases/tag/webos-b17b4cc) builds it (`package/glibc/glibc.mk`) | LGPL-2.1-or-later | linked statically into `helpers/bin/discfs` and `helpers/bin/lsdvd` | https://github.com/openlgtv/glibc/tree/cc0e3d68d499414502400a589007225f03b22437 (commit `cc0e3d68d499414502400a589007225f03b22437`) |
 
-`helpers/src/cdprobe.c`, `udffs.c` and `cddafs.c` are this project's own (MIT). Because
-`helpers/bin/cddafs` includes libcdio, that binary as a whole is distributed under the GPL-3.0-or-later;
-`helpers/bin/udffs` includes libudfread under the LGPL-2.1-or-later, and its own source is in this
-repository, so it can be rebuilt with a changed libudfread (`make helpers`). The complete sources
-of every helper are the tarballs above plus this repository; `make helpers` builds them.
+`helpers/src/discfs.c`, `cdprobe.c`, `udffs.c` and `cddafs.c` are this project's own (MIT); they
+make one program, `helpers/bin/discfs`. Because it includes libcdio, that binary as a whole is
+distributed under the GPL-3.0-or-later. The LGPL libraries in `discfs`, `fuseiso` and `lsdvd`
+(libudfread, libfuse, glibc) can be swapped for changed ones: every source is in this repository or
+listed above, and `make helpers` links them again. The complete sources of every helper are the
+tarballs above, the glibc commit, and this repository; `make helpers` builds them.
 
-Not shipped: the TV's own libraries (libhelpers, libfuse, glib, zlib, Wayland, EGL/GLES, glibc) and
-fonts (LG Smart UI) are used from the TV at run time.
+Not shipped: the TV's own libraries (libhelpers, glib, zlib, Wayland, EGL/GLES, glibc: for the app
+and `fuseiso`) and fonts (LG Smart UI) are used from the TV at run time.
 
 SDL's licence (zlib):
 

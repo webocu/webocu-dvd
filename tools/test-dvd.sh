@@ -2,12 +2,17 @@
 # Tests pkg/scripts/dvd.sh without a TV, under the shell given as $1 (busybox sh, as on the TV, and
 # dash; make test runs both). A made-up tree stands in for the app's folder, its data folder, init.d,
 # /proc/mounts and sysfs; stand-ins for the helpers play the drive:
-#   cdprobe   answers $T/disc, or the next line of $T/seq (a line "@eject <id>" first writes an eject
-#             request, as dvd.sh eject does while the watcher runs); eject fails while $T/busy is there
-#   udffs, fuseiso, cddafs   add the mount to $T/mounts (a VIDEO_TS folder with $T/video), fail while
-#             $T/fail is there
-#   lsdvd     $T/titles titles; fusermount, umount: take the mount out of $T/mounts
+#   discfs probe   answers $T/disc, or the next line of $T/seq (a line "@eject <id>" first writes an
+#             eject request, as dvd.sh eject does while the watcher runs); eject fails while $T/busy
+#             is there, close while $T/nomotor is
+#             a line "@mount <name>" first puts another program's mount of the disc on top
+#   discfs udf|cdda, fuseiso   add the mount to $T/mounts under the fsname of -o (a VIDEO_TS folder
+#             with $T/video), fail while $T/fail is there (discfs udf also while $T/udffail is); with
+#             $T/race another program's mount goes in first, under it
+#   fusermount, umount   take the top mount of that path out of $T/mounts, as the kernel does
+#   lsdvd     $T/titles titles
 #   luna-send writes down every call
+# FUSE_DEV is /dev/null (a character device, as /dev/fuse), or $FUSE when set: a TV without FUSE.
 # The watcher runs ROUNDS rounds in the foreground, and once in the background (watch on|off).
 # Runs in the build container.
 #
@@ -31,17 +36,22 @@ printf 'DVDRAM GP57EB40  \n' >"$T/sys/device/model"
 printf 'none - 0 0 \n' >"$T/disc"
 
 H=$APP/helpers/bin
-cat >"$H/cdprobe" <<EOF
+cat >"$H/discfs" <<EOF
 #!/bin/sh
-case "\${1:-}" in
+cmd=\$1
+shift
+case \$cmd in
+udf | cdda)
+    if [ \$cmd = udf ] && [ -f "$T/udffail" ]; then echo "discfs udf: \$1: no UDF file system" >&2; exit 1; fi
+    FAKE_NAME="discfs \$cmd" FAKE_TYPE=\$cmd exec "$T/bin/fakefs" "\$@" ;;
 unlock) echo unlock >>"$T/helpers.log"; exit 0 ;;
 close)
-    if [ -f "$T/nomotor" ]; then echo "cdprobe: close \$2: Input/output error" >&2; exit 1; fi
+    if [ -f "$T/nomotor" ]; then echo "discfs close: \$1: Input/output error" >&2; exit 1; fi
     echo close >>"$T/helpers.log"
     printf 'busy - 0 0 \n' >"$T/disc"
     exit 0 ;;
 eject)
-    if [ -f "$T/busy" ]; then echo "cdprobe: eject \$2: busy" >&2; exit 3; fi
+    if [ -f "$T/busy" ]; then echo "discfs eject: \$1: busy" >&2; exit 3; fi
     echo eject >>"$T/helpers.log"
     printf 'open - 0 0 \n' >"$T/disc"
     exit 0 ;;
@@ -54,6 +64,7 @@ while [ -s "$T/seq" ]; do
         n=\$(( \$(cat "$T/ejectn" 2>/dev/null || echo 0) + 1 ))
         echo \$n >"$T/ejectn"
         echo "\${l#@eject } 17000000\$n" >"$T/eject" ;;
+    "@mount "*) echo "\${l#@mount } $MNT fuse.udf ro,nosuid,nodev 0 0" >>"$T/mounts" ;;
     *) printf '%s\n' "\$l" >"$T/disc"; break ;;
     esac
 done
@@ -61,17 +72,20 @@ cat "$T/disc"
 EOF
 cat >"$T/bin/fakefs" <<EOF
 #!/bin/sh
-name=\$(basename "\$0")
+# fuseiso as itself; discfs udf|cdda through FAKE_NAME and FAKE_TYPE
+name=\${FAKE_NAME:-\$(basename "\$0")}
+type=\${FAKE_TYPE:-\$name}
 [ "\$1" = -n ] && shift
 echo "\$name \$*" >>"$T/helpers.log"
 if [ -f "$T/fail" ]; then echo "\$name: bad volume descriptor" >&2; exit 1; fi
-echo "\$name \$2 fuse.\$name ro,nosuid,nodev 0 0" >>"$T/mounts"
+src=\$1
+for a; do case \$a in *fsname=*) src=\${a#*fsname=}; src=\${src%%,*} ;; esac; done
+[ -f "$T/race" ] && echo "/dev/sr0:race \$2 fuse.udf ro,nosuid,nodev 0 0" >>"$T/mounts"
+echo "\$src \$2 fuse.\$type ro,nosuid,nodev 0 0" >>"$T/mounts"
 [ -f "$T/video" ] && mkdir -p "\$2/VIDEO_TS"
 exit 0
 EOF
-for n in udffs fuseiso cddafs; do
-    cp "$T/bin/fakefs" "$H/$n"
-done
+cp "$T/bin/fakefs" "$H/fuseiso"
 cat >"$H/lsdvd" <<EOF
 #!/bin/sh
 echo "Disc Title: \$(basename "\$1")"
@@ -83,9 +97,9 @@ cat >"$T/bin/unmount" <<EOF
 #!/bin/sh
 for m; do :; done
 echo "\$(basename "\$0") \$*" >>"$T/helpers.log"
-grep -v " \$m " "$T/mounts" >"$T/mounts.new" || true
+awk -v m="\$m" '{ l[NR] = \$0; if (\$2 == m) top = NR } END { for (i = 1; i <= NR; i++) if (i != top) print l[i] }' "$T/mounts" >"$T/mounts.new"
 mv "$T/mounts.new" "$T/mounts"
-rm -rf "\$m/VIDEO_TS"
+grep -q " \$m " "$T/mounts" || rm -rf "\$m/VIDEO_TS"
 EOF
 cp "$T/bin/unmount" "$T/bin/fusermount"
 cp "$T/bin/unmount" "$T/bin/umount"
@@ -113,6 +127,7 @@ run() { # script, args...
     s=$1
     shift
     env PATH="$TOOLS_PATH" APP_ID= APPS="$APPS" DATA_ROOT="$T/data" INITD="$T/initd" DVD_DEV=/dev/sr0 \
+        FUSE_DEV="${FUSE:-/dev/null}" \
         SYS_BLOCK="$T/sys" DVD_MNT="$MNT" JAILS="$T/jail" MOUNTS="$T/mounts" PIDF="$T/watch.pid" \
         EJECTF="$T/eject" OUTF="$T/mount.out" LUNA_SEND="$T/bin/luna-send" UMOUNT="$T/bin/umount" \
         FUSERMOUNT="$T/bin/fusermount" STEP=${STEP:-0} GONE_WAIT=0 TRIES=2 ROUNDS=${ROUNDS:-1} DVD_START=${DVD_START:-0} \
@@ -126,6 +141,9 @@ rounds() { # how many, then the drive's answers for them
 }
 field() { # key: its value in state.json, as written
     sed -n "s/.*\"$1\":\\(\"[^\"]*\"\\|[a-z0-9]*\\).*/\\1/p" "$DATA/state.json"
+}
+srcs() { # the names of the mounts at MNT, the first one first
+    awk -v m="$MNT" '$2 == m { print $1 }' "$T/mounts" | tr '\n' ' ' | sed 's/ $//'
 }
 count() { # pattern file
     grep -c "$1" "$2" 2>/dev/null || true
@@ -162,15 +180,15 @@ check "state unchanged: the same" "$(cat "$DATA/state.json")" "$before"
 
 # ---- the watcher ----
 rounds 1 "$UDF"
-check "UDF: mounted with udffs" "$(count "^udffs /dev/sr0 $MNT -o allow_other" "$T/helpers.log")" "1"
-check "UDF: in the mounts" "$(count " $MNT fuse.udffs" "$T/mounts")" "1"
+check "UDF: mounted with discfs udf" "$(count "^discfs udf /dev/sr0 $MNT -o allow_other" "$T/helpers.log")" "1"
+check "UDF: in the mounts, under our name" "$(srcs) $(count " $MNT fuse.udf " "$T/mounts")" "webocu.dvd:00000000000000a1 1"
 check "UDF: state" "$(field mounted) $(field watch) $(field path) $(field video)" "true true \"$MNT\" false"
 check "UDF: announced" "$(grep -c 'createToast.*"message":"Disc: MY DISC"' "$T/calls.log")" "1"
 check "UDF: the toast as the app" "$(grep -c '"sourceId":"webocu.dvd"' "$T/calls.log")" "1"
 check "no pid file left" "$([ -f "$T/watch.pid" ] && echo there || echo gone)" "gone"
 rounds 3 "$UDF" "$UDF" "$UDF"
 check "a watcher's leftover mount is replaced" "$(count " $MNT " "$T/mounts")" "1"
-check "the same disc: mounted once" "$(count '^udffs' "$T/helpers.log")" "2"
+check "the same disc: mounted once" "$(count '^discfs udf' "$T/helpers.log")" "2"
 check "the same disc: announced once" "$(count createToast "$T/calls.log")" "2"
 : >"$T/helpers.log"
 rounds 1 "open - 0 0 "
@@ -188,16 +206,12 @@ rounds 1 "none - 0 0 "
 check "gone: the jail's copy unmounted" "$(count "^umount -l $T/jail/com.example.pylon$MNT" "$T/helpers.log")" "1"
 check "gone: nothing mounted" "$(wc -l <"$T/mounts" | tr -d ' ')" "0"
 
-# A bridge disc udffs cannot read: fuseiso; a disc nothing reads: tried once, the error kept.
+# A bridge disc discfs udf cannot read: fuseiso; a disc nothing reads: tried once, the error kept.
 : >"$T/helpers.log"
-cat >"$H/udffs" <<EOF
-#!/bin/sh
-echo "udffs: no UDF volume" >&2
-exit 1
-EOF
+touch "$T/udffail"
 rounds 1 "$UDF"
 check "UDF fails: fuseiso instead" "$(count '^fuseiso' "$T/helpers.log") $(field mounted)" "1 true"
-cp "$T/bin/fakefs" "$H/udffs"
+rm "$T/udffail"
 rounds 1 "none - 0 0 "
 : >"$T/helpers.log"
 touch "$T/fail"
@@ -209,10 +223,43 @@ rounds 2 "none - 0 0 " "$ISO"
 check "the same disc again after the tray: tried again" "$(count '^fuseiso' "$T/helpers.log") $(field error)" '2 ""'
 rounds 1 "none - 0 0 "
 
+# A TV whose kernel has no FUSE: no helper runs, the reason goes to the state, tried once.
+: >"$T/helpers.log"
+FUSE=$T/nofuse
+rounds 3 "$UDF" "$UDF" "$UDF"
+FUSE=
+check "no FUSE: no helper run" "$(wc -l <"$T/helpers.log" | tr -d ' ') $(field mounted)" "0 false"
+check "no FUSE: the reason in the state" "$(field error)" "\"this TV's kernel has no FUSE ($T/nofuse)\""
+check "no FUSE: tried once" "$(count 'could not mount the udf disc.*no FUSE' "$DATA/dvd.log")" "1"
+rounds 1 "none - 0 0 "
+
+# Another program's mount of the disc (Pylon's usb-mount.sh names its own /dev/sr0:<id>): the first
+# mount stays, whoever made it.
+: >"$T/helpers.log"
+echo "/dev/sr0:p1 $MNT fuse.udf ro 0 0" >>"$T/mounts"
+toasts=$(count createToast "$T/calls.log")
+rounds 2 "$UDF" "$UDF"
+check "another program's mount: no helper run" "$(wc -l <"$T/helpers.log" | tr -d ' ')" "0"
+check "another program's mount: used as it is" "$(srcs) $(field mounted)" "/dev/sr0:p1 true"
+check "another program's mount: announced once" "$(count createToast "$T/calls.log")" "$((toasts + 1))"
+check "another program's mount: in the log" "$(count 'mounted by another program (/dev/sr0:p1)' "$DATA/dvd.log")" "1"
+rounds 1 "open - 0 0 "
+check "the tray open: another program's mount unmounted too" "$(count " $MNT " "$T/mounts")" "0"
+touch "$T/race"
+rounds 2 "$UDF" "$UDF"
+rm "$T/race"
+check "mounted at the same moment, the other first: ours taken away" "$(srcs) $(field mounted)" "/dev/sr0:race true"
+check "the race in the log" "$(count 'the later one (webocu.dvd:00000000000000a1) taken away' "$DATA/dvd.log")" "1"
+rounds 1 "none - 0 0 "
+: >"$T/helpers.log"
+rounds 3 "$UDF" "@mount /dev/sr0:late" "$UDF" "$UDF"
+check "mounted at the same moment, ours first: the other taken away" "$(srcs) $(count '^discfs udf' "$T/helpers.log")" "webocu.dvd:00000000000000a1 1"
+rounds 1 "none - 0 0 "
+
 # Audio CD, DVD-Video: their own toasts, from notify.txt in the app's language.
 printf 'audio=Аудио-CD: {n} треков\nvideo=DVD-Video «{label}», титров: {n}\nunnamed=без названия\nudf=Диск: {label}\n' >"$DATA/notify.txt"
 rounds 1 "$CDA"
-check "audio: cddafs" "$(count "^cddafs /dev/sr0 $MNT" "$T/helpers.log")" "1"
+check "audio: discfs cdda" "$(count "^discfs cdda /dev/sr0 $MNT" "$T/helpers.log")" "1"
 check "audio: state" "$(field kind) $(field tracks) $(field mounted)" '"audio" 12 true'
 check "audio: the toast in the app's language" "$(grep -c '"message":"Аудио-CD: 12 треков"' "$T/calls.log")" "1"
 rounds 1 "none - 0 0 "
@@ -248,6 +295,9 @@ check "eject" "$(run "$DVD" eject)" "ok ejected"
 check "eject: unmounted first" "$(count " $MNT " "$T/mounts")" "0"
 check "eject: the tray" "$(count '^eject' "$T/helpers.log")" "1"
 check "eject: the request" "$(cut -d' ' -f1 "$T/eject")" "00000000000000a1"
+echo "/dev/sr0:p3 $MNT fuse.udf ro 0 0" >>"$T/mounts"
+printf '%s\n' "$UDF" >"$T/disc"
+check "eject: another program's mount as well" "$(run "$DVD" eject) $(count " $MNT " "$T/mounts")" "ok ejected 0"
 rounds 1 "$UDF"
 touch "$T/busy"
 printf '%s\n' "$UDF" >"$T/disc"
@@ -256,17 +306,17 @@ check "eject while busy: the request withdrawn" "$(cut -d' ' -f1 "$T/eject")" "-
 rm "$T/busy"
 check "close" "$(run "$DVD" close)" "ok closed"
 touch "$T/nomotor"
-check "close without a tray motor" "$(run "$DVD" close)" "error cdprobe: close /dev/sr0: Input/output error"
+check "close without a tray motor" "$(run "$DVD" close)" "error discfs close: /dev/sr0: Input/output error"
 rm "$T/nomotor"
 : >"$T/helpers.log"
 # The watcher holds a disc back while it is on its way out, until the tray has been open.
 rounds 4 "$UDF" "@eject 00000000000000a1" "$UDF" "$UDF" "open - 0 0 "
-check "held back: unmounted" "$(count "^fusermount" "$T/helpers.log") $(count '^udffs' "$T/helpers.log")" "1 1"
+check "held back: unmounted" "$(count "^fusermount" "$T/helpers.log") $(count '^discfs udf' "$T/helpers.log")" "1 1"
 rounds 1 "$UDF"
-check "a new watcher takes an old request as used" "$(count '^udffs' "$T/helpers.log")" "2"
+check "a new watcher takes an old request as used" "$(count '^discfs udf' "$T/helpers.log")" "2"
 : >"$T/helpers.log"
 rounds 4 "$UDF" "@eject 00000000000000a1" "$UDF" "open - 0 0 " "$UDF"
-check "the same disc back after the tray: mounted" "$(count '^udffs' "$T/helpers.log") $(field mounted)" "2 true"
+check "the same disc back after the tray: mounted" "$(count '^discfs udf' "$T/helpers.log") $(field mounted)" "2 true"
 rounds 1 "none - 0 0 "
 
 # ---- boot on|off, the copy, the app gone ----
@@ -310,6 +360,11 @@ check "watch off" "$(run "$DVD" watch off)" "ok watch=off boot=off"
 check "watch off: unmounted" "$(count " $MNT " "$T/mounts") $(field watch) $(field mounted)" "0 false false"
 check "watch off: no pid file" "$([ -f "$T/watch.pid" ] && echo there || echo gone)" "gone"
 check "a log" "$(count 'watcher .* stopped' "$DATA/dvd.log")" "1"
+echo "/dev/sr0:p2 $MNT fuse.udf ro 0 0" >>"$T/mounts"
+check "watch on, another program's mount" "$(STEP=0.2 ROUNDS=0 DVD_START=1 run "$DVD" watch on)" "ok watch=on boot=off"
+i=0
+while [ "$(field mounted)" != true ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+check "watch off: another program's mount stays" "$(run "$DVD" watch off) $(srcs)" "ok watch=off boot=off /dev/sr0:p2"
 
 [ "$fails" -eq 0 ] || {
     echo "$fails failed ($SHELL_UNDER_TEST)"

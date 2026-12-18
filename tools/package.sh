@@ -2,7 +2,7 @@
 # Stages the app and builds the ipk with ares-package (ares-cli-rs). Runs in the build container.
 #   sh tools/package.sh <arm binary> <libSDL2-2.0.so.0> <version>
 # The package: the binary, lib/libSDL2-2.0.so.0 (SDL-webOS, found through the binary's RPATH),
-# scripts/ (dvd.sh, run as root), helpers/bin (make helpers: the FUSE tools, cdprobe and lsdvd),
+# scripts/ (dvd.sh, run as root), helpers/bin (make helpers: discfs, fuseiso and lsdvd),
 # appinfo.json, the icons and the licences.
 set -eu
 BIN=$1
@@ -14,7 +14,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 NDK=${WEBOS_NDK:-/opt/arm-webos-linux-gnueabi_sdk-buildroot}
 STAGE=$ROOT/build/pkg/$APP_ID
 HELPERS=$ROOT/build/helpers
-[ -x "$HELPERS/bin/cdprobe" ] || { echo "no helpers in $HELPERS: make helpers" >&2; exit 1; }
+[ -x "$HELPERS/bin/discfs" ] || { echo "no helpers in $HELPERS: make helpers" >&2; exit 1; }
 
 rm -rf "$ROOT/build/pkg"
 mkdir -p "$STAGE/lib" "$STAGE/scripts" "$STAGE/licenses" "$STAGE/helpers/bin" "$ROOT/dist"

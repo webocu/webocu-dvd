@@ -1,6 +1,6 @@
 [package]
 name = "webocu-dvd"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "WebOCU DVD: a USB CD/DVD drive on webOS TV, mounted through the TV's FUSE (Rust + SDL2)."
