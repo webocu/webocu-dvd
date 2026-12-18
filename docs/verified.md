@@ -14,5 +14,5 @@ audio CD mounted (nine WAV tracks, seen in Pylon's jail too) with its toast; Aut
 again; Start with TV on and off; ⏏. Before this app, the approach itself was checked with a UDF
 data DVD: mounted through the TV's FUSE, read in full, and mounted again after an eject.
 
-**Not yet on a TV:** the static helpers of 0.2.0, CSS decryption (it needs a scrambled DVD-Video;
-the same code reads one in Pylon), and the app next to Pylon's own disc mounting.
+**Not yet on a TV:** the static helpers of 0.2.0, CSS decryption (no scrambled DVD-Video has been
+at hand, for Pylon's copy of the code either), and the app next to Pylon's own disc mounting.
